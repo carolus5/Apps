@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monta tu PC · Dependencias lógicas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0a1622;
+    --panel: #0f2136;
+    --panel-2: #14304a;
+    --pcb: #123324;
+    --pcb-line: #1f5a3f;
+    --copper: #d99a5b;
+    --copper-dim: #8a6642;
+    --green: #6cddb0;
+    --green-dim: rgba(108,221,176,0.16);
+    --blue: #6ea8d8;
+    --blue-dim: rgba(110,168,216,0.16);
+    --text: #e8eef2;
+    --text-dim: #8298ab;
+    --error: #e8637a;
+    --error-dim: rgba(232,99,122,0.18);
+    --radius: 10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: transparent;
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    min-height: 100vh;
+    padding: 24px 16px 40px;
+  }
+  .app{ max-width: 1200px; margin: 0 auto; }
+  .eyebrow{
+    font-family:'Space Mono', monospace; font-size: 11px; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--copper); margin: 0 0 4px;
+  }
+  h1{ font-family:'Space Mono', monospace; font-size: clamp(20px, 3vw, 28px); margin: 0 0 6px; letter-spacing: -0.01em; }
+  .subtitle{ color: var(--text-dim); font-size: 13.5px; max-width: 720px; line-height: 1.45; margin: 0 0 18px; }
+  .board{ display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; }
+  @media (max-width: 960px){ .board{ grid-template-columns: 1fr; } }
+  .panel{ background: var(--panel); border: 1px solid #1c3a54; border-radius: var(--radius); padding: 14px; }
+  .panel-label{
+    font-family:'Space Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--text-dim); display:flex; align-items:center; justify-content: space-between; margin-bottom: 8px;
+  }
+  .led{ width: 9px; height: 9px; border-radius: 50%; background: var(--error); box-shadow: 0 0 6px var(--error); transition: all .4s ease; }
+  .led.on{ background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .stats{ display:flex; gap: 10px; font-family:'Space Mono', monospace; font-size: 11px; color: var(--text-dim); }
+
+  .case-wrap{ position: relative; }
+  #caseSvg{ width: 100%; height: auto; display:block; touch-action: none; }
+  .zone-rect{
+    fill: rgba(255,255,255,0.02); stroke: var(--copper-dim); stroke-width: 1.6;
+    stroke-dasharray: 5 4; transition: all .25s ease;
+  }
+  .zone-rect.hint{ fill: var(--green-dim); stroke: var(--green); stroke-dasharray: none; }
+  .zone-rect.filled{ fill: rgba(108,221,176,0.12); stroke: var(--green); stroke-dasharray: none; }
+  .zone-rect.locked{ fill: url(#hatch); stroke: #3a4f61; stroke-dasharray: 2 3; opacity: 0.55; }
+  @keyframes hintPulse{
+    0%,100%{ stroke-width: 1.6; filter: none; }
+    50%{ stroke-width: 4; filter: drop-shadow(0 0 6px var(--copper)); }
+  }
+  .zone-rect.hint-pulse{ stroke: var(--copper) !important; stroke-dasharray: none; animation: hintPulse 0.6s ease-in-out 3; }
+  .zone-label{ font-family:'Space Mono', monospace; font-size: 10px; fill: var(--text-dim); letter-spacing: 0.04em; }
+  .lock-icon{ font-size: 15px; pointer-events: none; }
+  .trace{ fill:none; stroke: var(--pcb-line); stroke-width: 2; transition: stroke .5s ease, filter .5s ease; }
+  .trace.lit{ stroke: var(--green); filter: drop-shadow(0 0 3px var(--green)); }
+
+  .tray{ display:flex; flex-direction: column; gap: 12px; }
+  .group-label{
+    font-family:'Space Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--copper); margin-bottom: 6px;
+  }
+  .group-grid{ display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+  .card{
+    background: var(--panel-2); border: 1px solid #21456399; border-radius: 8px; padding: 8px 4px 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    cursor: grab; user-select: none; touch-action: none; position: relative;
+  }
+  .card.placed{ opacity: 0.25; cursor: default; }
+  .card.placed .icon-wrap{ pointer-events: none; }
+  .card.req-locked{ opacity: 0.55; }
+
+  .icon-wrap{ width: 36px; height: 36px; }
+  .icon-wrap svg{ width: 36px; height: 36px; display:block; }
+  .card-name{ font-size: 10.5px; font-weight: 600; text-align:center; line-height:1.2; }
+  .info-btn{
+    position:absolute; top:4px; left:4px; width:16px; height:16px; border-radius:50%;
+    background:#1c3a54; color: var(--text-dim); border:none; font-family:'Space Mono',monospace;
+    font-size: 10px; cursor:pointer; line-height:16px; padding:0; z-index: 5;
+  }
+  .info-btn:hover{ background:#264d6d; color:var(--text); }
+  .lock-badge{ position:absolute; top:4px; right:4px; font-size: 11px; display:none; }
+  .card.req-locked .lock-badge{ display:block; }
+  .hint-btn{
+    position:absolute; bottom:3px; left:4px; width:16px; height:16px; border-radius:50%;
+    background:#1c3a54; color: var(--copper); border:none; font-size: 9px;
+    cursor:pointer; line-height:16px; padding:0; z-index: 5;
+  }
+  .hint-btn:hover{ background:#2f4a2a; }
+  .tooltip{
+    font-size: 11px; line-height: 1.35; color: var(--text-dim); background: #0d1e30;
+    border: 1px solid #21456399; border-radius: 6px; padding: 6px 8px; display:none; text-align:left;
+  }
+  .tooltip.show{ display:block; }
+
+  .dragging{
+    position: fixed; z-index: 999; pointer-events: none;
+    transform: translate(-50%,-50%) scale(1.05); filter: drop-shadow(0 6px 14px rgba(0,0,0,0.5));
+  }
+  @keyframes shake{
+    0%,100%{ transform: translate(-50%,-50%) translateX(0); }
+    20%{ transform: translate(-50%,-50%) translateX(-6px); }
+    40%{ transform: translate(-50%,-50%) translateX(6px); }
+    60%{ transform: translate(-50%,-50%) translateX(-4px); }
+    80%{ transform: translate(-50%,-50%) translateX(4px); }
+  }
+  .shake{ animation: shake .35s ease; }
+  .shake .card-name{ color: var(--error); }
+
+  .status-box{
+    margin-top: 10px; background: #0c1a29; border: 1px solid #1c3a54; border-radius: 6px;
+    padding: 8px 10px; font-size: 11.5px; line-height: 1.4; color: var(--copper); min-height: 42px;
+  }
+  .progress-row{
+    display:flex; align-items:center; gap: 10px; margin-top: 12px;
+    font-family:'Space Mono', monospace; font-size: 11.5px; color: var(--text-dim);
+  }
+  .bar{ flex:1; height: 6px; background: #14304a; border-radius: 4px; overflow: hidden; }
+  .bar-fill{ height:100%; width:0%; background: linear-gradient(90deg, var(--copper), var(--green)); transition: width .4s ease; }
+  .reset-btn{
+    background: none; border: 1px solid var(--copper-dim); color: var(--copper);
+    font-family:'Space Mono', monospace; font-size: 11px; padding: 4px 8px; border-radius: 5px; cursor: pointer;
+  }
+  .reset-btn:hover{ background: rgba(217,154,91,0.1); }
+  .success-msg{
+    margin-top: 10px; text-align:center; font-family:'Space Mono', monospace;
+    color: var(--green); font-size: 13px; display: none;
+  }
+  .success-msg.show{ display: block; }
+
+  .spec-sheet{ display:none; margin-top: 14px; border-top: 1px solid #1c3a54; padding-top: 12px; }
+  .spec-sheet.show{ display:block; }
+  .spec-title{
+    font-family:'Space Mono', monospace; font-size: 11.5px; color: var(--green);
+    letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px;
+  }
+  .spec-grid{ display:flex; flex-direction:column; gap: 7px; }
+  .spec-item{ font-size: 11px; line-height: 1.4; color: var(--text-dim); }
+  .spec-item b{
+    color: var(--copper); display:block; font-family:'Space Mono', monospace;
+    font-size: 10.5px; letter-spacing: 0.03em;
+  }
+
+  .sound-toggle{ min-width: 0; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <p class="eyebrow">// Hardware · Dependencias lógicas de montaje</p>
+  <h1>Monta tu PC</h1>
+  <p class="subtitle">Coloca los componentes donde corresponda. No hay un único orden obligatorio: algunas piezas se desbloquean solo cuando tiene sentido físico instalarlas (por ejemplo, la GPU necesita que la RAM esté ya puesta, porque si no estorbaría).</p>
+
+  <div class="board">
+    <div class="panel case-wrap">
+      <div class="panel-label">Caja ATX <span class="led" id="powerLed"></span></div>
+      <svg id="caseSvg" viewBox="0 0 900 620" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="hatch" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#132638"/>
+            <line x1="0" y1="0" x2="0" y2="8" stroke="#2a3f52" stroke-width="4"/>
+          </pattern>
+        </defs>
+
+        <rect x="14" y="14" width="872" height="592" rx="14" fill="#0c1c2c" stroke="#1c3a54" stroke-width="2"/>
+
+        <!-- Placa base -->
+        <rect x="60" y="46" width="560" height="530" rx="6" fill="var(--pcb)" stroke="#1f5a3f" stroke-width="2"/>
+
+        <!-- Trazas decorativas -->
+        <g>
+          <path class="trace" id="trace-cpu" d="M310 100 L310 92"/>
+          <path class="trace" id="trace-cooler" d="M310 52 L310 40"/>
+          <path class="trace" id="trace-ram1" d="M435 270 L435 300 L360 300"/>
+          <path class="trace" id="trace-ram2" d="M465 270 L465 300 L390 300"/>
+          <path class="trace" id="trace-fpanel" d="M570 515 L570 480"/>
+          <path class="trace" id="trace-cable24p" d="M592 140 L640 140"/>
+          <path class="trace" id="trace-gpu" d="M270 430 L270 400 L360 400"/>
+          <path class="trace" id="trace-cablepcie" d="M435 453 L400 453"/>
+          <path class="trace" id="trace-storage" d="M540 360 L540 320 L360 320"/>
+          <path class="trace" id="trace-psu" d="M686 150 L620 150"/>
+        </g>
+
+        <!-- Socket CPU -->
+        <rect class="zone-rect" id="zone-cpu" data-component="cpu" x="260" y="100" width="100" height="100" rx="4"/>
+        <text class="zone-label" x="310" y="215" text-anchor="middle">SOCKET CPU</text>
+
+        <!-- Disipador CPU: encima del socket, sin solapar -->
+        <rect class="zone-rect" id="zone-cooler" data-component="cooler" x="245" y="52" width="130" height="40" rx="5"/>
+        <text class="zone-label" x="310" y="44" text-anchor="middle">DISIPADOR CPU</text>
+
+        <!-- RAM: dos ranuras independientes -->
+        <rect class="zone-rect" id="zone-ram1" data-component="ram1" x="425" y="90" width="20" height="180" rx="2"/>
+        <rect class="zone-rect" id="zone-ram2" data-component="ram2" x="455" y="90" width="20" height="180" rx="2"/>
+        <text class="zone-label" x="450" y="80" text-anchor="middle">RAM (A2 / B2)</text>
+
+        <!-- ATX 24-pin -->
+        <rect class="zone-rect" id="zone-cable24p" data-component="cable24p" x="580" y="140" width="25" height="120" rx="3"/>
+        <text class="zone-label" x="592" y="130" text-anchor="middle">ATX 24P</text>
+
+        <!-- Almacenamiento -->
+        <rect class="zone-rect" id="zone-storage" data-component="storage" x="480" y="360" width="120" height="60" rx="4"/>
+        <text class="zone-label" x="540" y="350" text-anchor="middle">BAHÍA SSD/SATA</text>
+
+        <!-- Slot PCIe GPU -->
+        <rect class="zone-rect" id="zone-gpu" data-component="gpu" x="140" y="430" width="260" height="46" rx="4"/>
+        <text class="zone-label" x="270" y="420" text-anchor="middle">SLOT PCIe (GPU)</text>
+
+        <!-- Cable PCIe GPU: fuera del slot, sin solapar -->
+        <rect class="zone-rect" id="zone-cablepcie" data-component="cablepcie" x="410" y="430" width="50" height="46" rx="3"/>
+        <text class="zone-label" x="435" y="420" text-anchor="middle">CABLE PCIe</text>
+
+        <!-- Panel frontal -->
+        <rect class="zone-rect" id="zone-fpanel" data-component="fpanel" x="540" y="515" width="60" height="30" rx="3"/>
+        <text class="zone-label" x="570" y="560" text-anchor="middle">F_PANEL / USB</text>
+
+        <!-- Trasera / PSU -->
+        <rect x="660" y="46" width="196" height="530" rx="6" fill="#0d2437" stroke="#1c3a54" stroke-width="2"/>
+        <text class="zone-label" x="758" y="36" text-anchor="middle">TRASERA / PSU</text>
+        <rect class="zone-rect" id="zone-psu" data-component="psu" x="686" y="80" width="144" height="140" rx="4"/>
+        <text class="zone-label" x="758" y="238" text-anchor="middle">FUENTE ALIM.</text>
+
+        <g id="placedLayer"></g>
+        <g id="lockLayer"></g>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">Componentes <span class="stats"><span id="timerDisplay">⏱ 00:00</span><span id="errorDisplay">❌ 0</span></span></div>
+      <div class="tray" id="tray"></div>
+
+      <div class="status-box" id="statusBox">Empieza por donde quieras: prueba con la CPU, la RAM o la fuente de alimentación. Otras piezas se desbloquearán a medida que avances.</div>
+
+      <div class="progress-row">
+        <span id="progressText">0 / 10 colocados</span>
+        <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+        <button class="reset-btn sound-toggle" id="soundToggle" type="button">🔊</button>
+        <button class="reset-btn" id="resetBtn" type="button">REINICIAR</button>
+      </div>
+      <div class="success-msg" id="successMsg">🎉 ¡Ensamblaje completo! Todas las piezas están instaladas correctamente.</div>
+
+      <div class="spec-sheet" id="specSheet">
+        <div class="spec-title">📋 Ficha técnica · orden real de montaje</div>
+        <div class="spec-grid" id="specGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Cada icono es el contenido interno de un SVG cuadrado (viewBox 0 0 64 64)
+// con una insignia de fondo cuadrada de 44x44, para que ningún icono se vea
+// alargado ni rectangular, ni en la bandeja ni al colocarse en la caja.
+const COMPONENTS = [
+  {
+    id: 'cpu', name: 'CPU', group: 'Placa y procesador', requires: [],
+    info: 'Es el "cerebro" del ordenador. Se coloca en el socket de la placa base ajustando la palanca de retención.',
+    icon: `
+      <rect x="10" y="10" width="44" height="44" rx="6" fill="#182635" stroke="#d99a5b" stroke-width="2"/>
+      <rect x="24" y="24" width="16" height="16" fill="#0f2136" stroke="#d99a5b" stroke-width="1.5"/>
+      <g stroke="#d99a5b" stroke-width="2">
+        <line x1="16" y1="20" x2="20" y2="20"/><line x1="16" y1="32" x2="20" y2="32"/><line x1="16" y1="44" x2="20" y2="44"/>
+        <line x1="44" y1="20" x2="48" y2="20"/><line x1="44" y1="32" x2="48" y2="32"/><line x1="44" y1="44" x2="48" y2="44"/>
+      </g>`
+  },
+  {
+    id: 'cooler', name: 'Disipador CPU', group: 'Placa y procesador', requires: ['cpu'],
+    info: 'Refrigera la CPU (aire o líquido). Se monta directamente encima del procesador, por eso requiere que la CPU esté ya instalada.',
+    icon: `
+      <rect x="10" y="10" width="44" height="44" rx="6" fill="#182635" stroke="#d99a5b" stroke-width="2"/>
+      <circle cx="32" cy="32" r="14" fill="none" stroke="#d99a5b" stroke-width="2"/>
+      <g stroke="#d99a5b" stroke-width="3" stroke-linecap="round">
+        <line x1="32" y1="22" x2="32" y2="28"/><line x1="32" y1="36" x2="32" y2="42"/>
+        <line x1="22" y1="32" x2="28" y2="32"/><line x1="36" y1="32" x2="42" y2="32"/>
+      </g>
+      <circle cx="32" cy="32" r="3" fill="#d99a5b"/>`
+  },
+  {
+    id: 'ram1', name: 'RAM · Ranura A2', group: 'Placa y procesador', requires: [],
+    info: 'Módulo de memoria RAM. Guarda temporalmente los datos que la CPU está usando. Se instala en la ranura A2.',
+    icon: `
+      <rect x="10" y="10" width="44" height="44" rx="6" fill="#0f2a20" stroke="#6cddb0" stroke-width="2"/>
+      <g fill="#6cddb0">
+        <rect x="18" y="18" width="4" height="24"/><rect x="26" y="18" width="4" height="24"/>
+        <rect x="34" y="18" width="4" height="24"/><rect x="42" y="18" width="4" height="24"/>
+      </g>`
+  },
+  {
+    id: 'ram2', name: 'RAM · Ranura B2', group: 'Placa y procesador', requires: [],
+    info: 'Segundo módulo de RAM, en la ranura B2, para habilitar el modo Dual Channel.',
+    icon: `
+      <rect x="10" y="10" width="44" height="44" rx="6" fill="#0f2a20" stroke="#6cddb0" stroke-width="2"/>
+      <g fill="#6cddb0">
+        <rect x="18" y="18" width="4" height="24"/><rect x="26" y="18" width="4" height="24"/>
+        <rect x="34" y="18" width="4" height="24"/><rect x="42" y="18" width="4" height="24"/>
+      </g>`
+  },
+  {
+    id: 'storage', name: 'Disco SSD/HDD', group: 'Almacenamiento', requires: [],
+    info: 'Almacena de forma permanente el sistema operativo, programas y archivos. Se atornilla en su bahía de la caja.',
+    icon: `
+      <rect x="10" y="10" width="44" height="44" rx="6" fill="#182635" stroke="#d99a5b" stroke-width="2"/>
+      <line x1="18" y1="22" x2="46" y2="22" stroke="#d99a5b" stroke-width="2.5"/>
+      <line x1="18" y1="32" x2="46" y2="32" stroke="#d99a5b" stroke-width="2.5"/>
+      <line x1="18" y1="42" x2="36" y2="42" stroke="#d99a5b" stroke-width="2.5"/>`
+  },
+  {
+    id: 'psu', name: 'Fuente (PSU)', group: 'Almacenamiento', requires: [],
+    info: 'Convierte la corriente de la red en la energía que necesitan los componentes. Se instala en la parte trasera de la caja.',
+    icon: `
+      <rect x="10" y="10" width="44" height="44" rx="6" fill="#182635" stroke="#d99a5b" stroke-width="2"/>
+      <circle cx="32" cy="32" r="11" fill="none" stroke="#d99a5b" stroke-width="2"/>
+      <circle cx="32" cy="32" r="3" fill="#d99a5b"/>
+      <line x1="32" y1="21" x2="32" y2="26" stroke="#d99a5b" stroke-width="2"/>
+      <line x1="32" y1="38" x2="32" y2="43" stroke="#d99a5b" stroke-width="2"/>
+      <line x1="21" y1="32" x2="26" y2="32" stroke="#d99a5b" stroke-width="2"/>
+      <line x1="38" y1="32" x2="43" y2="32" stroke="#d99a5b" stroke-width="2"/>`
+  },
+  {
+    id: 'cable24p', name: 'Cable ATX 24 pines', group: 'Cableado y panel', requires: ['psu'],
+    info: 'Cable principal de alimentación desde la fuente hasta la placa base. Solo tiene sentido conectarlo si la fuente ya está instalada.',
+    icon: `
+      <rect x="10" y="10" width="44" height="44" rx="6" fill="#16283a" stroke="#6ea8d8" stroke-width="2"/>
+      <rect x="20" y="24" width="24" height="16" rx="2" fill="none" stroke="#6ea8d8" stroke-width="2"/>
+      <g fill="#6ea8d8">
+        <circle cx="24" cy="29" r="1.6"/><circle cx="29" cy="29" r="1.6"/><circle cx="34" cy="29" r="1.6"/><circle cx="39" cy="29" r="1.6"/>
+        <circle cx="24" cy="35" r="1.6"/><circle cx="29" cy="35" r="1.6"/><circle cx="34" cy="35" r="1.6"/><circle cx="39" cy="35" r="1.6"/>
+      </g>
+      <line x1="32" y1="14" x2="32" y2="24" stroke="#6ea8d8" stroke-width="2"/>`
+  },
+  {
+    id: 'gpu', name: 'Tarjeta gráfica (GPU)', group: 'Gráfica', requires: ['ram1', 'ram2'],
+    info: 'Procesa las imágenes y el vídeo. Se instala en el slot PCIe. Requiere que la RAM esté ya puesta, porque la tarjeta puede tapar el acceso a las ranuras.',
+    icon: `
+      <rect x="10" y="10" width="44" height="44" rx="6" fill="#0f2a20" stroke="#6cddb0" stroke-width="2"/>
+      <circle cx="24" cy="28" r="7" fill="none" stroke="#6cddb0" stroke-width="2"/>
+      <circle cx="40" cy="28" r="7" fill="none" stroke="#6cddb0" stroke-width="2"/>
+      <rect x="16" y="40" width="32" height="6" fill="#6cddb0"/>`
+  },
+  {
+    id: 'cablepcie', name: 'Cable PCIe (GPU)', group: 'Gráfica', requires: ['psu', 'gpu'],
+    info: 'Cable de alimentación auxiliar (6/8 pines) que da energía extra a la GPU. Requiere que la fuente y la GPU estén ya instaladas.',
+    icon: `
+      <rect x="10" y="10" width="44" height="44" rx="6" fill="#16283a" stroke="#6ea8d8" stroke-width="2"/>
+      <rect x="21" y="23" width="22" height="18" rx="2" fill="none" stroke="#6ea8d8" stroke-width="2"/>
+      <g fill="#6ea8d8">
+        <circle cx="26" cy="29" r="1.6"/><circle cx="32" cy="29" r="1.6"/><circle cx="38" cy="29" r="1.6"/>
+        <circle cx="26" cy="35" r="1.6"/><circle cx="32" cy="35" r="1.6"/><circle cx="38" cy="35" r="1.6"/>
+      </g>
+      <line x1="32" y1="13" x2="32" y2="23" stroke="#6ea8d8" stroke-width="2"/>`
+  },
+  {
+    id: 'fpanel', name: 'Panel frontal', group: 'Cableado y panel', requires: [],
+    info: 'Cables del chasis: botón de encendido, LEDs y puertos USB frontales. Se conectan a la placa base y no dependen de otras piezas.',
+    icon: `
+      <rect x="10" y="10" width="44" height="44" rx="6" fill="#16283a" stroke="#6ea8d8" stroke-width="2"/>
+      <circle cx="26" cy="32" r="10" fill="none" stroke="#6ea8d8" stroke-width="2.5"/>
+      <line x1="26" y1="20" x2="26" y2="30" stroke="#6ea8d8" stroke-width="2.5" stroke-linecap="round"/>
+      <rect x="40" y="26" width="10" height="12" rx="2" fill="none" stroke="#6ea8d8" stroke-width="2"/>`
+  }
+];
+
+const GROUP_ORDER = ['Placa y procesador', 'Almacenamiento', 'Gráfica', 'Cableado y panel'];
+
+const tray = document.getElementById('tray');
+const placedLayer = document.getElementById('placedLayer');
+const lockLayer = document.getElementById('lockLayer');
+const progressText = document.getElementById('progressText');
+const barFill = document.getElementById('barFill');
+const successMsg = document.getElementById('successMsg');
+const powerLed = document.getElementById('powerLed');
+const statusBox = document.getElementById('statusBox');
+
+const placedSet = new Set();
+const placementOrder = [];
+const wrongAttempts = {};
+let soundEnabled = true;
+let audioCtx = null;
+let errorCount = 0;
+let elapsedBase = 0;
+let sessionStartTs = Date.now();
+let timerInterval = null;
+let completed = false;
+const total = COMPONENTS.length;
+const byId = id => COMPONENTS.find(c => c.id === id);
+
+// ---------- cronómetro y contador de errores ----------
+function currentElapsedSeconds(){
+  if (completed) return elapsedBase;
+  return elapsedBase + Math.floor((Date.now() - sessionStartTs) / 1000);
+}
+function formatTime(sec){
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+function updateTimerDisplay(){
+  document.getElementById('timerDisplay').textContent = '⏱ ' + formatTime(currentElapsedSeconds());
+}
+function updateErrorDisplay(){
+  document.getElementById('errorDisplay').textContent = '❌ ' + errorCount;
+}
+function ratingFor(errors){
+  if (errors <= 2) return '🥇 Excelente';
+  if (errors <= 6) return '🥈 Bien';
+  return '🥉 Sigue practicando';
+}
+
+// ---------- progreso persistente entre sesiones ----------
+async function saveProgress(){
+  if (!window.storage) return;
+  const state = {
+    placedIds: placementOrder.map(c => c.id),
+    errorCount: errorCount,
+    elapsedSeconds: currentElapsedSeconds(),
+    completed: completed
+  };
+  try { await window.storage.set('progress', JSON.stringify(state), false); }
+  catch (err) { /* almacenamiento no disponible: se ignora silenciosamente */ }
+}
+
+function restorePlacement(comp){
+  const zone = document.getElementById('zone-' + comp.id);
+  const card = document.querySelector(`.card[data-component="${comp.id}"]`);
+  if (!zone || !card) return;
+  zone.classList.add('filled');
+  placeIconInCase(comp);
+  card.classList.add('placed');
+  placedSet.add(comp.id);
+  placementOrder.push(comp);
+  litTrace(comp.id, true);
+}
+
+async function loadProgress(){
+  if (!window.storage) return;
+  try {
+    const res = await window.storage.get('progress', false);
+    if (!res || !res.value) return;
+    const state = JSON.parse(res.value);
+    if (!state || !Array.isArray(state.placedIds) || state.placedIds.length === 0) return;
+
+    state.placedIds.forEach(id => {
+      const comp = byId(id);
+      if (comp) restorePlacement(comp);
+    });
+    errorCount = state.errorCount || 0;
+    elapsedBase = state.elapsedSeconds || 0;
+    sessionStartTs = Date.now();
+    completed = !!state.completed;
+
+    updateErrorDisplay();
+    updateTimerDisplay();
+    updateLocks();
+    updateProgress();
+
+    statusBox.textContent = completed
+      ? '🎉 Progreso recuperado: el ensamblaje ya estaba completo en tu última sesión.'
+      : `▶️ Progreso recuperado: ${state.placedIds.length} pieza(s) ya colocada(s). Sigue por donde lo dejaste.`;
+  } catch (err) {
+    // no había progreso guardado, o el almacenamiento no está disponible: se empieza de cero
+  }
+}
+
+// ---------- sonido y vibración (sutiles, silenciables) ----------
+function ensureAudio(){
+  if (audioCtx) return;
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  catch (err) { audioCtx = null; }
+}
+function playTone(freqFrom, freqTo, duration, type){
+  if (!soundEnabled) return;
+  ensureAudio();
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqFrom, t);
+  osc.frequency.exponentialRampToValueAtTime(freqTo, t + duration);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t);
+  osc.stop(t + duration + 0.02);
+}
+function playSuccessSound(){ playTone(440, 880, 0.18, 'sine'); }
+function playFailSound(){ playTone(220, 120, 0.14, 'square'); }
+function vibrate(pattern){
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (err) {}
+}
+
+// -- pista: resalta con un pulso la zona correcta de una pieza --
+function showHint(id){
+  const zone = document.getElementById('zone-' + id);
+  if (!zone || zone.classList.contains('filled')) return;
+  zone.classList.remove('hint-pulse');
+  void zone.offsetWidth; // reinicia la animación si ya estaba activa
+  zone.classList.add('hint-pulse');
+  setTimeout(() => zone.classList.remove('hint-pulse'), 2000);
+  statusBox.textContent = `💡 Fíjate en la zona que parpadea en la caja: ahí va "${byId(id).name}".`;
+}
+
+// -- ficha técnica final, con el orden real en que se montó el equipo --
+function buildSpecSheet(){
+  const grid = document.getElementById('specGrid');
+  grid.innerHTML = '';
+  placementOrder.forEach((comp, i) => {
+    const div = document.createElement('div');
+    div.className = 'spec-item';
+    div.innerHTML = `<b>${i + 1}. ${comp.name}</b>${comp.info}`;
+    grid.appendChild(div);
+  });
+}
+
+// -- construir bandeja agrupada por categoría --
+GROUP_ORDER.forEach(groupName => {
+  const items = COMPONENTS.filter(c => c.group === groupName);
+  if (items.length === 0) return;
+
+  const wrap = document.createElement('div');
+  const label = document.createElement('div');
+  label.className = 'group-label';
+  label.textContent = groupName;
+  wrap.appendChild(label);
+
+  const grid = document.createElement('div');
+  grid.className = 'group-grid';
+
+  items.forEach(c => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.component = c.id;
+    card.innerHTML = `
+      <button class="info-btn" type="button" data-id="${c.id}">i</button>
+      <button class="hint-btn" type="button" data-id="${c.id}" title="Pista">💡</button>
+      <span class="lock-badge">🔒</span>
+      <div class="icon-wrap"><svg viewBox="0 0 64 64">${c.icon}</svg></div>
+      <div class="card-name">${c.name}</div>
+      <div class="tooltip" id="tip-${c.id}">${c.info}</div>
+    `;
+    grid.appendChild(card);
+  });
+
+  wrap.appendChild(grid);
+  tray.appendChild(wrap);
+});
+
+// -- botones "i" --
+document.querySelectorAll('.info-btn').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const tip = document.getElementById('tip-' + btn.dataset.id);
+    document.querySelectorAll('.tooltip.show').forEach(t => { if (t !== tip) t.classList.remove('show'); });
+    tip.classList.toggle('show');
+  });
+});
+
+// -- botones de pista manual --
+document.querySelectorAll('.hint-btn').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    wrongAttempts[btn.dataset.id] = 0;
+    showHint(btn.dataset.id);
+  });
+});
+
+function updateProgress(){
+  progressText.textContent = `${placedSet.size} / ${total} colocados`;
+  barFill.style.width = (placedSet.size / total * 100) + '%';
+
+  if (placedSet.size === total) {
+    powerLed.classList.add('on');
+    if (!completed) {
+      completed = true;
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      const summary = `🎉 ¡Ensamblaje completo! Tiempo: ${formatTime(currentElapsedSeconds())} · Errores: ${errorCount} · ${ratingFor(errorCount)}`;
+      successMsg.textContent = summary;
+      statusBox.textContent = summary;
+      buildSpecSheet();
+      document.getElementById('specSheet').classList.add('show');
+      saveProgress();
+    }
+    successMsg.classList.add('show');
+  } else {
+    powerLed.classList.remove('on');
+    successMsg.classList.remove('show');
+  }
+}
+
+function litTrace(id, on){
+  const trace = document.getElementById('trace-' + id);
+  if (trace) trace.classList.toggle('lit', on);
+}
+
+function missingRequires(comp){
+  return comp.requires.filter(r => !placedSet.has(r));
+}
+
+// -- gestión de bloqueos (zonas en la caja + tarjetas en la bandeja) --
+function addLockIcon(comp, zone){
+  if (document.getElementById('lock-' + comp.id)) return;
+  const zx = parseFloat(zone.getAttribute('x'));
+  const zy = parseFloat(zone.getAttribute('y'));
+  const zw = parseFloat(zone.getAttribute('width'));
+  const zh = parseFloat(zone.getAttribute('height'));
+  const ns = 'http://www.w3.org/2000/svg';
+  const t = document.createElementNS(ns, 'text');
+  t.setAttribute('id', 'lock-' + comp.id);
+  t.setAttribute('x', zx + zw / 2);
+  t.setAttribute('y', zy + zh / 2 + 5);
+  t.setAttribute('text-anchor', 'middle');
+  t.setAttribute('class', 'lock-icon');
+  t.textContent = '🔒';
+  lockLayer.appendChild(t);
+}
+function removeLockIcon(comp){
+  const el = document.getElementById('lock-' + comp.id);
+  if (el) el.remove();
+}
+
+function updateLocks(){
+  COMPONENTS.forEach(comp => {
+    const zone = document.getElementById('zone-' + comp.id);
+    const card = document.querySelector(`.card[data-component="${comp.id}"]`);
+    if (!zone) return;
+    const met = missingRequires(comp).length === 0;
+
+    if (zone.classList.contains('filled')) {
+      zone.classList.remove('locked');
+      removeLockIcon(comp);
+      if (card) card.classList.remove('req-locked');
+      return;
+    }
+    zone.classList.toggle('locked', !met);
+    if (!met) addLockIcon(comp, zone); else removeLockIcon(comp);
+    if (card) card.classList.toggle('req-locked', !met);
+  });
+}
+
+// Dibuja el icono, de forma permanente, dentro de la zona correspondiente de la caja.
+function placeIconInCase(comp){
+  const zone = document.getElementById('zone-' + comp.id);
+  const zx = parseFloat(zone.getAttribute('x'));
+  const zy = parseFloat(zone.getAttribute('y'));
+  const zw = parseFloat(zone.getAttribute('width'));
+  const zh = parseFloat(zone.getAttribute('height'));
+  const size = Math.min(40, zw - 4, zh - 4);
+  const cx = zx + zw / 2;
+  const cy = zy + zh / 2;
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const nested = document.createElementNS(ns, 'svg');
+  nested.setAttribute('x', cx - size / 2);
+  nested.setAttribute('y', cy - size / 2);
+  nested.setAttribute('width', size);
+  nested.setAttribute('height', size);
+  nested.setAttribute('viewBox', '0 0 64 64');
+  nested.setAttribute('id', 'placed-' + comp.id);
+  nested.innerHTML = comp.icon;
+  placedLayer.appendChild(nested);
+}
+
+// ---------- arrastre (pointer events: ratón + táctil) ----------
+let dragEl = null, dragId = null, originRect = null, offsetX = 0, offsetY = 0;
+
+function onPointerDown(e){
+  if (e.target.closest('.info-btn') || e.target.closest('.hint-btn')) return;
+  const card = e.currentTarget;
+  if (card.classList.contains('placed')) return;
+
+  dragEl = card;
+  dragId = card.dataset.component;
+  originRect = card.getBoundingClientRect();
+  offsetX = e.clientX - (originRect.left + originRect.width / 2);
+  offsetY = e.clientY - (originRect.top + originRect.height / 2);
+
+  card.setPointerCapture(e.pointerId);
+  card.style.width = originRect.width + 'px';
+  card.classList.add('dragging');
+  card.style.left = (originRect.left + originRect.width / 2) + 'px';
+  card.style.top = (originRect.top + originRect.height / 2) + 'px';
+
+  card.addEventListener('pointermove', onPointerMove);
+  card.addEventListener('pointerup', onPointerUp);
+  card.addEventListener('pointercancel', onPointerUp);
+}
+
+function onPointerMove(e){
+  if (!dragEl) return;
+  dragEl.style.left = (e.clientX - offsetX) + 'px';
+  dragEl.style.top = (e.clientY - offsetY) + 'px';
+
+  document.querySelectorAll('.zone-rect').forEach(z => z.classList.remove('hint'));
+  const zone = document.getElementById('zone-' + dragId);
+  if (zone && !zone.classList.contains('filled')) {
+    const zr = zone.getBoundingClientRect();
+    if (e.clientX > zr.left && e.clientX < zr.right && e.clientY > zr.top && e.clientY < zr.bottom) {
+      zone.classList.add('hint');
+    }
+  }
+}
+
+function onPointerUp(e){
+  if (!dragEl) return;
+  const card = dragEl;
+  card.removeEventListener('pointermove', onPointerMove);
+  card.removeEventListener('pointerup', onPointerUp);
+  card.removeEventListener('pointercancel', onPointerUp);
+  try { card.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  const zone = document.getElementById('zone-' + dragId);
+  const zr = zone.getBoundingClientRect();
+  const spatialMatch = e.clientX > zr.left && e.clientX < zr.right && e.clientY > zr.top && e.clientY < zr.bottom;
+  zone.classList.remove('hint');
+
+  const comp = byId(dragId);
+  const missing = missingRequires(comp);
+  const canPlace = spatialMatch && missing.length === 0;
+
+  if (canPlace) {
+    card.style.left = (zr.left + zr.width / 2) + 'px';
+    card.style.top = (zr.top + zr.height / 2) + 'px';
+    setTimeout(() => {
+      card.classList.remove('dragging');
+      card.classList.add('placed');
+      card.style.left = '';
+      card.style.top = '';
+      card.style.width = '';
+      zone.classList.add('filled');
+      placeIconInCase(comp);
+      placedSet.add(comp.id);
+      placementOrder.push(comp);
+      wrongAttempts[comp.id] = 0;
+      playSuccessSound();
+      vibrate(15);
+
+      // piezas que se acaban de desbloquear con esta colocación
+      const justUnlocked = COMPONENTS.filter(c =>
+        !placedSet.has(c.id) && c.requires.includes(comp.id) && missingRequires(c).length === 0
+      );
+
+      updateLocks();
+      updateProgress();
+      litTrace(dragId, true);
+      saveProgress();
+
+      if (placedSet.size < total) {
+        statusBox.textContent = justUnlocked.length
+          ? `✅ ${comp.name} instalado. Ahora puedes instalar: ${justUnlocked.map(c => c.name).join(', ')}.`
+          : `✅ ${comp.name} instalado correctamente.`;
+      }
+    }, 150);
+  } else {
+    card.style.left = (originRect.left + originRect.width / 2) + 'px';
+    card.style.top = (originRect.top + originRect.height / 2) + 'px';
+    card.classList.add('shake');
+    setTimeout(() => {
+      card.classList.remove('dragging');
+      card.classList.remove('shake');
+      card.style.left = '';
+      card.style.top = '';
+      card.style.width = '';
+    }, 350);
+
+    playFailSound();
+    errorCount++;
+    updateErrorDisplay();
+
+    if (spatialMatch && missing.length > 0) {
+      statusBox.textContent = `⛔ Antes de instalar ${comp.name} necesitas colocar: ${missing.map(id => byId(id).name).join(', ')}.`;
+    } else if (!spatialMatch) {
+      // Contador de fallos por pieza: tras 3 intentos en un sitio equivocado, pista automática.
+      wrongAttempts[comp.id] = (wrongAttempts[comp.id] || 0) + 1;
+      if (wrongAttempts[comp.id] >= 3) {
+        wrongAttempts[comp.id] = 0;
+        showHint(comp.id);
+      }
+    }
+    saveProgress();
+  }
+  dragEl = null;
+  dragId = null;
+}
+
+document.querySelectorAll('.card').forEach(card => {
+  card.addEventListener('pointerdown', onPointerDown);
+});
+
+// -- silenciar / activar sonido --
+document.getElementById('soundToggle').addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  document.getElementById('soundToggle').textContent = soundEnabled ? '🔊' : '🔇';
+});
+
+// -- reinicio --
+document.getElementById('resetBtn').addEventListener('click', async () => {
+  document.querySelectorAll('.card').forEach(c => c.classList.remove('placed'));
+  document.querySelectorAll('.zone-rect').forEach(z => z.classList.remove('filled', 'hint-pulse'));
+  document.querySelectorAll('.trace').forEach(t => t.classList.remove('lit'));
+  document.querySelectorAll('.tooltip').forEach(t => t.classList.remove('show'));
+  placedLayer.innerHTML = '';
+  lockLayer.innerHTML = '';
+  placedSet.clear();
+  placementOrder.length = 0;
+  Object.keys(wrongAttempts).forEach(k => delete wrongAttempts[k]);
+  document.getElementById('specSheet').classList.remove('show');
+
+  errorCount = 0;
+  elapsedBase = 0;
+  sessionStartTs = Date.now();
+  completed = false;
+  if (!timerInterval) timerInterval = setInterval(updateTimerDisplay, 1000);
+  updateErrorDisplay();
+  updateTimerDisplay();
+
+  if (window.storage) {
+    try { await window.storage.delete('progress', false); } catch (err) {}
+  }
+
+  statusBox.textContent = 'Empieza por donde quieras: prueba con la CPU, la RAM o la fuente de alimentación. Otras piezas se desbloquearán a medida que avances.';
+  updateLocks();
+  updateProgress();
+});
+
+updateErrorDisplay();
+updateTimerDisplay();
+timerInterval = setInterval(updateTimerDisplay, 1000);
+updateLocks();
+updateProgress();
+loadProgress();
+</script>
+</body>
+</html>
